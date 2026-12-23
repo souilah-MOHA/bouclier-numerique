@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'none'; base-uri 'none'">
+<title>Bouclier numérique : vérifier un lien, un mot de passe, un fichier</title>
+<meta name="description" content="Trois vérifications de sécurité gratuites, faites dans ton navigateur.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<style>
+:root{--fond:#f3f6f5;--carte:#fff;--encre:#12263a;--doux:#4d6072;--trait:#c3cfd3;--fort:#c2410c;--surfort:#fff;--bon:#17703f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0e1a26;--carte:#152535;--encre:#e8eef1;--doux:#a5b5c1;--trait:#31465a;--fort:#ff8a4c;--surfort:#14202c;--bon:#6fd39b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Barlow,"Segoe UI",sans-serif}
+.cadre{max-width:72rem;margin:auto;padding:1.25rem}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,"Segoe UI",sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3rem)}h2{font-size:1.5rem;margin-bottom:.6rem}
+p{margin:.5rem 0;max-width:65ch}.doux{color:var(--doux)}
+a{color:inherit;text-decoration-color:var(--fort);text-underline-offset:.2em}
+.carte{background:var(--carte);border:1px solid var(--trait);padding:1.1rem;min-width:0}
+button,.b{font:inherit;font-weight:500;color:var(--encre);background:var(--carte);border:1px solid var(--trait);padding:.5rem .85rem;cursor:pointer;min-height:2.6rem}
+button:hover{border-color:var(--fort)}button.fort{background:var(--fort);border-color:var(--fort);color:var(--surfort)}
+:focus-visible{outline:3px solid var(--fort);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--encre);background:var(--fond);border:1px solid var(--trait);padding:.5rem;width:100%;min-width:0}
+input[type=range]{padding:0;accent-color:var(--fort);background:none;border:0}
+label{display:block;font-weight:500;margin:.6rem 0 .2rem}
+.rang{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+[hidden]{display:none!important}
+.outils{display:grid;gap:1.25rem;margin-top:1.5rem}
+.res{margin-top:.8rem;font-weight:500}.res.mal{color:var(--fort)}.res.bien{color:var(--bon)}
+ul{padding-left:1.1rem;margin:.5rem 0}li{margin:.3rem 0}
+code{overflow-wrap:anywhere;font-size:.95em}
+@media(min-width:60rem){.outils{grid-template-columns:1fr 1fr}.large{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="cadre">
+  <h1>Vérifie avant de cliquer</h1>
+  <p class="doux">Tout se passe dans ton navigateur : ni tes liens, ni tes mots de passe, ni tes fichiers ne sont envoyés.</p>
+  <div class="outils">
+    <section class="carte large">
+      <h2>Ce lien est-il suspect ?</h2>
+      <label for="lien">Colle le lien ici, sans l'ouvrir</label>
+      <input id="lien" autocomplete="off" spellcheck="false" placeholder="https://…">
+      <div id="lien-res" aria-live="polite"></div>
+    </section>
+    <section class="carte">
+      <h2>Mot de passe</h2>
+      <label for="mdp">Teste un mot de passe</label>
+      <div class="rang" style="flex-wrap:nowrap"><input id="mdp" type="password" autocomplete="off"><button id="voir">Voir</button></div>
+      <div id="mdp-res" aria-live="polite"></div>
+      <button id="creer" class="fort" style="margin-top:.9rem">Créer un mot de passe solide</button>
+    </section>
+    <section class="carte">
+      <h2>Ce fichier est-il le bon ?</h2>
+      <p class="doux">Compare un fichier téléchargé avec le code SHA-256 donné par le site officiel.</p>
+      <label for="fich">Fichier</label><input id="fich" type="file">
+      <label for="att">Code SHA-256 officiel</label><input id="att" autocomplete="off" spellcheck="false">
+      <div id="fich-res" aria-live="polite"></div>
+    </section>
+    <section class="carte large">
+      <h2>Tu as déjà cliqué ?</h2>
+      <ul><li>Ferme la page et n'écris rien dedans.</li><li>Si tu as donné un mot de passe, change-le sur le vrai site, et partout où tu l'utilises.</li><li>Active la double authentification.</li><li>Si tu as donné un numéro de carte, appelle ta banque tout de suite.</li></ul>
+    </section>
+  </div>
+  <p class="doux">Cet outil aide à repérer les pièges courants. Il ne peut pas garantir qu'un lien est sûr. Le test de mot de passe utilise <a href="https://github.com/dropbox/zxcvbn">zxcvbn</a> de Dropbox (licence MIT).</p>
+</div>
+<script src="zxcvbn.js"></script>
+<script>
+'use strict';
+const $ = i => document.getElementById(i);
+const mk = (t, p = {}, ...e) => { const x = Object.assign(document.createElement(t), p); x.append(...e); return x; };
+function afficher(id, texte, classe, details = []) {
+  $(id).replaceChildren(...(texte ? [mk('p', { className: 'res ' + classe, textContent: texte }), ...(details.length ? [mk('ul', {}, ...details.map(d => mk('li', { textContent: d })))] : [])] : []));
+}
+
+/* Marques souvent imitées et leurs vrais domaines. */
+const MARQUES = { paypal: ['paypal.com'], google: ['google.com', 'google.fr', 'google.co.ma', 'google.co.uk'], facebook: ['facebook.com'], instagram: ['instagram.com'], whatsapp: ['whatsapp.com'], microsoft: ['microsoft.com'], apple: ['apple.com'], amazon: ['amazon.com', 'amazon.fr', 'amazon.de', 'amazon.co.uk', 'amazon.es'], netflix: ['netflix.com'], linkedin: ['linkedin.com'], github: ['github.com', 'github.io'] };
+const COURTS = ['bit.ly', 'tinyurl.com', 't.co', 'is.gd', 'cutt.ly', 'rebrand.ly', 'ow.ly', 'shorturl.at', 'goo.gl', 'tiny.cc'];
+
+function analyserLien(brut) {
+  brut = brut.trim();
+  const alertes = [];
+  let u;
+  if (/^(javascript|data|vbscript):/i.test(brut)) return { site: null, grave: true, alertes: ['Ce lien lance du code au lieu d’ouvrir un site. Ne l’ouvre pas.'] };
+  try { u = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(brut) ? brut : 'https://' + brut); } catch (e) { return null; }
+  if (!u.hostname.includes('.') && !u.hostname.startsWith('[')) return null;
+  const h = u.hostname.toLowerCase(), est = d => h === d || h.endsWith('.' + d);
+  let grave = false;
+  const grave_ = t => { grave = true; alertes.push(t); };
+  if (u.username || u.password) grave_(`Le début du lien est un leurre : le vrai site est ce qui suit le signe @, donc ${h}.`);
+  if (/(^|\.)xn--/.test(h)) grave_('L’adresse contient des lettres spéciales qui peuvent imiter un autre site.');
+  if (/^\d+(\.\d+){3}$/.test(h) || h.startsWith('[')) grave_('L’adresse est une suite de chiffres au lieu d’un nom de site.');
+  const lu = h.replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/5/g, 's').replace(/rn/g, 'm').replace(/vv/g, 'w');
+  for (const [m, vrais] of Object.entries(MARQUES)) {
+    if (vrais.some(est)) continue;
+    const mots = h.split(/[.-]/), nom = h.split('.').at(-2);
+    if (nom === m) alertes.push(`Le nom est « ${m} », mais la fin de l’adresse est inhabituelle (d’habitude : ${vrais[0]}).`);
+    else if (mots.includes(m)) grave_(`Le nom « ${m} » apparaît, mais ce n’est pas ${vrais[0]}. Vérifie qui possède ce site.`);
+    else if (lu !== h && lu.split(/[.-]/).some(x => x.startsWith(m))) grave_(`L’adresse ressemble à « ${m} » avec des lettres remplacées.`);
+    else if (h.includes(m) && m.length > 5) alertes.push(`Le nom « ${m} » est caché dans l’adresse, mais ce n’est pas ${vrais[0]}.`);
+  }
+  if (COURTS.some(est)) alertes.push('C’est un lien raccourci : il cache le vrai site.');
+  if (u.protocol === 'http:') alertes.push('La connexion n’est pas chiffrée (http). N’y écris aucun mot de passe.');
+  if (h.split('.').length > 4) alertes.push('L’adresse a beaucoup de parties. Regarde surtout la fin du nom.');
+  if ((h.match(/-/g) || []).length > 2) alertes.push('L’adresse contient beaucoup de tirets.');
+  if (/\.(exe|msi|apk|scr|bat|js|vbs|iso)$/i.test(u.pathname)) alertes.push('Le lien télécharge un programme.');
+  if (u.port) alertes.push(`Le lien utilise un port inhabituel (${u.port}).`);
+  return { site: h, grave, alertes };
+}
+$('lien').oninput = () => {
+  if (!$('lien').value.trim()) return afficher('lien-res', '');
+  const r = analyserLien($('lien').value);
+  if (!r) return afficher('lien-res', 'Ce n’est pas une adresse complète.', '');
+  const site = r.site ? [`Site réellement ouvert : ${r.site}`] : [];
+  if (r.grave) afficher('lien-res', 'Très suspect : n’ouvre pas ce lien.', 'mal', [...site, ...r.alertes]);
+  else if (r.alertes.length) afficher('lien-res', 'Sois prudent avec ce lien.', 'mal', [...site, ...r.alertes]);
+  else afficher('lien-res', 'Aucun piège courant trouvé. Cela ne prouve pas que le site est honnête.', 'bien', [...site, 'Si le message est inattendu ou urgent, va sur le site officiel par toi-même.']);
+};
+
+const NIVEAUX = ['Très faible : trouvé tout de suite.', 'Faible.', 'Moyen.', 'Bon.', 'Très bon.'];
+function testerMdp() {
+  const m = $('mdp').value;
+  if (!m) return afficher('mdp-res', '');
+  const n = zxcvbn(m.slice(0, 100)).score, d = [];
+  if (n < 3) d.push('Allonge-le : quatre ou cinq mots sans rapport marchent bien.', 'Évite ton nom, ta date de naissance et les suites comme 1234.');
+  d.push('Utilise un mot de passe différent pour chaque site.');
+  afficher('mdp-res', NIVEAUX[n], n < 3 ? 'mal' : 'bien', d);
+}
+$('mdp').oninput = testerMdp;
+$('voir').onclick = () => { const v = $('mdp').type === 'password'; $('mdp').type = v ? 'text' : 'password'; $('voir').textContent = v ? 'Cacher' : 'Voir'; };
+function creerMdp(longueur = 18) {
+  const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_!?+*', r = [];
+  const max = 256 - 256 % abc.length; // rejet : chaque caractère a la même chance
+  while (r.length < longueur) for (const x of crypto.getRandomValues(new Uint8Array(32))) if (x < max && r.length < longueur) r.push(abc[x % abc.length]);
+  return r.join('');
+}
+$('creer').onclick = () => { $('mdp').value = creerMdp(); $('mdp').type = 'text'; $('voir').textContent = 'Cacher'; testerMdp(); };
+
+let somme = '', tour = 0;
+function comparer() {
+  if (!somme) return;
+  const a = $('att').value.trim().toLowerCase();
+  if (!a) afficher('fich-res', 'Code de ton fichier :', '', [somme]);
+  else if (!/^[0-9a-f]{64}$/.test(a)) afficher('fich-res', 'Le code officiel doit avoir 64 caractères (0 à 9 et a à f).', 'mal');
+  else if (a === somme) afficher('fich-res', 'Identique : ton fichier correspond au code donné.', 'bien');
+  else afficher('fich-res', 'Différent : n’ouvre pas ce fichier.', 'mal', ['Code de ton fichier : ' + somme]);
+}
+$('att').oninput = comparer;
+$('fich').onchange = async () => {
+  const f = $('fich').files[0], moi = ++tour; somme = '';
+  if (!f) return afficher('fich-res', '');
+  if (f.size > 1e9) return afficher('fich-res', 'Fichier trop gros pour le navigateur (plus de 1 Go).', 'mal');
+  afficher('fich-res', 'Calcul en cours…', '');
+  try {
+    const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer());
+    if (moi !== tour) return;
+    somme = [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join(''); comparer();
+  } catch (e) { if (moi === tour) afficher('fich-res', 'Impossible de lire ce fichier.', 'mal'); }
+};
+</script>
+</body>
+</html>
